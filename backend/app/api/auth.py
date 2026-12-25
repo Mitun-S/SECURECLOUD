@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.config import (
     ALLOW_ADMIN_SELF_REGISTRATION, ADMIN_REGISTRATION_CODE, DEFAULT_USER_QUOTA_BYTES, JWT_SECRET,
+    MAX_UPLOAD_SIZE_BYTES,
 )
 from backend.app.database import get_db
 from backend.app.models.models import User, UserSession, PasswordResetToken
@@ -518,6 +519,7 @@ def auth_public_config():
         "admin_self_registration": ALLOW_ADMIN_SELF_REGISTRATION,
         "admin_registration_code_required": bool(ALLOW_ADMIN_SELF_REGISTRATION and ADMIN_REGISTRATION_CODE),
         "password_min_length": 8,
+        "max_upload_bytes": MAX_UPLOAD_SIZE_BYTES,
     }
 
 

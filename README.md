@@ -119,9 +119,9 @@ These defaults are for trying it on your own computer. Before putting a copy onl
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In the project, click **Connect** and copy the **Session pooler** connection string. Replace `[YOUR-PASSWORD]` (including the brackets) with your database password.
-3. Click **[Deploy to Render](https://render.com/deploy?repo=https://github.com/Mitun-S/SECURECLOUD)** and paste that string into the `DATABASE_URL` field. The free plan is enough.
+3. Fork this repository, then import it in [Vercel](https://vercel.com/new) (free, sign in with GitHub). Add the settings listed in the [developer guide](docs/DEVELOPER_GUIDE.md#one-time-setup), with your string as `DATABASE_URL`.
 
-That single setting makes everything permanent: the app creates its tables on first start and stores both records and files in your database. If you leave `DATABASE_URL` empty, the site still works, but everything is erased whenever the server restarts.
+The database makes everything permanent: the app creates its tables on first start and stores both records and files there. Without `DATABASE_URL` the site still works, but everything is erased whenever the server restarts.
 
 Need more than 500 MB? Add an S3-compatible bucket (such as Cloudflare R2 or Supabase Storage) with the `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_BUCKET` settings. File contents then go to the bucket, and accounts stay in the database.
 

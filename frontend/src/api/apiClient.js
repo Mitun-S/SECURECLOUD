@@ -58,11 +58,29 @@ async function _fetchSingle(url, options, headers, originalEndpoint = '') {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const errorMsg = data.detail || data.message || `Request failed with status ${res.status}`;
+    const fallback = res.status === 413
+      ? 'This file is too large for this site.'
+      : `Request failed with status ${res.status}`;
+    const errorMsg = data.detail || data.message || fallback;
     const err = new Error(errorMsg);
     err.status = res.status;
     throw err;
   }
 
   return data;
+}
+
+let uploadLimit; // asked once; a failed check asks again next time
+
+/** Stops a file that is over the site's limit before it is sent, with a message that names the limit. */
+export async function checkUploadSize(body) {
+  const file = body instanceof FormData ? body.get('file') : body;
+  if (!file?.size) return;
+  uploadLimit ??= (await apiClient('/api/auth/config').catch(() => ({}))).max_upload_bytes;
+  if (uploadLimit && file.size > uploadLimit) {
+    const mb = (bytes) => (bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '');
+    const err = new Error(`This file is ${mb(file.size)} MB. The limit here is ${mb(uploadLimit)} MB.`);
+    err.status = 413;
+    throw err;
+  }
 }

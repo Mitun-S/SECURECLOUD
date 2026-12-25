@@ -2,15 +2,13 @@ name: CI / CD
 
 # Pipeline
 #   pull request  -> backend tests + frontend build + Docker image smoke test
-#   push to main  -> the same gates, then deploy that exact commit to Render,
-#                    wait until /health reports it, and smoke-test the live site
-#   manual run    -> "Run workflow" re-deploys the current main through the same gates
+#   push to main  -> the same gates, while Vercel builds and publishes the same commit;
+#                    then wait until the live /health reports it and test the live site
+#   manual run    -> "Run workflow" repeats the gates and the live test
 #
-# One-time setup for automatic deploys (otherwise the deploy job is skipped and
-# Render's own "deploy after checks pass" setting from render.yaml is used):
-#   Render -> securecloud service -> Settings -> Deploy Hook -> copy URL
-#   GitHub -> Settings -> Secrets and variables -> Actions -> New secret
-#            RENDER_DEPLOY_HOOK_URL = <that URL>
+# One-time setup for the live test (without it that job is skipped):
+#   GitHub -> Settings -> Secrets and variables -> Actions -> Variables -> New variable
+#            LIVE_URL = the address of your Vercel project, without a slash at the end
 
 on:
   push:
@@ -24,9 +22,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  LIVE_URL: https://securecloud-xur0.onrender.com
 
 jobs:
   backend-tests:
@@ -89,7 +84,7 @@ jobs:
             requirements-dev.txt
       - run: sudo apt-get update && sudo apt-get install -y libgomp1
       - run: pip install -r requirements-dev.txt
-      # Same database + storage setup as production on Render + Supabase:
+      # Same database + storage setup as production on Vercel + Supabase:
       # Postgres for records and file bytes (STORAGE_BACKEND auto -> database).
       - run: python -m pytest -q
         env:
@@ -119,56 +114,28 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t securecloud:ci .
-      - name: Boot container like Render (PORT=10000, 512 MB) and run smoke tests
+      - name: Boot container like Vercel (own port, upload limit) in 512 MB and run smoke tests
         run: |
           docker run -d --name sc --memory=512m -p 10000:10000 \
-            -e PORT=10000 -e RENDER=true -e RENDER_GIT_COMMIT=${{ github.sha }} \
+            -e PORT=10000 -e VERCEL=1 -e VERCEL_GIT_COMMIT_SHA=${{ github.sha }} \
             -e JWT_SECRET=ci-secret-value-that-is-long-enough-1234567890 \
             securecloud:ci
           python3 scripts/smoke_live.py http://127.0.0.1:10000 --expect-commit ${{ github.sha }} --wait 180
       - if: failure()
         run: docker logs sc
 
-  deploy:
-    name: Deploy to Render + verify live
+  live:
+    name: Test the live site
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [docker-image]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.LIVE_URL != ''
     concurrency:
-      group: production-deploy
+      group: production-live-test
       cancel-in-progress: false
-    environment:
-      name: production
-      url: ${{ env.LIVE_URL }}
     env:
-      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      LIVE_URL: ${{ vars.LIVE_URL }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check deploy hook is configured
-        id: hook
-        run: |
-          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Deploy skipped::RENDER_DEPLOY_HOOK_URL is not set; Render's own auto-deploy (render.yaml autoDeployTrigger: checksPass) will ship this commit. Add the secret to let CI deploy and verify the exact commit."
-          fi
-      - name: Trigger Render deploy of this exact commit
-        if: steps.hook.outputs.enabled == 'true'
-        run: |
-          code=$(curl -sS -o /tmp/hook.json -w "%{http_code}" -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}")
-          echo "Render deploy hook responded HTTP $code"
-          test "$code" -ge 200 -a "$code" -lt 300
-      - name: Wait for the new commit to go live, then smoke-test production
-        if: steps.hook.outputs.enabled == 'true'
+      - name: Wait for this commit to go live, then test it
         run: python3 scripts/smoke_live.py "$LIVE_URL" --expect-commit "$GITHUB_SHA" --wait 1200
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "### Production"
-            echo "- URL: $LIVE_URL"
-            echo "- Commit: \`$GITHUB_SHA\`"
-            echo "- Deployed by CI: ${{ steps.hook.outputs.enabled }}"
-          } >> "$GITHUB_STEP_SUMMARY"

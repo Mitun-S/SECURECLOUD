@@ -1,7 +1,7 @@
 # ==============================================================================
 # SecureCloud - Production Multi-Stage Dockerfile
 # One container serves the React SPA and the FastAPI API on $PORT.
-# Works on Render (free web service), Fly.io, Koyeb, Railway, or plain Docker.
+# Works on Vercel, Render, Fly.io, Koyeb, Railway, or plain Docker.
 # ==============================================================================
 
 # --- Stage 1: Build frontend assets ---

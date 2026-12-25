@@ -1,4 +1,4 @@
-import { apiClient, API_BASE_URL } from './apiClient';
+import { apiClient, API_BASE_URL, checkUploadSize } from './apiClient';
 
 export const fileApi = {
   listFiles: async () => {
@@ -11,6 +11,7 @@ export const fileApi = {
       body = new FormData();
       body.append('file', fileOrFormData);
     }
+    await checkUploadSize(body);
     return await apiClient('/api/files/upload', {
       method: 'POST',
       body
@@ -129,6 +130,7 @@ export const fileApi = {
       body = new FormData();
       body.append('file', fileOrFormData);
     }
+    await checkUploadSize(body);
     return await apiClient(`/api/files/${fileId}/versions`, {
       method: 'POST',
       body

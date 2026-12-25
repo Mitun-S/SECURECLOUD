@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from backend.app.config import (
     BASE_DIR, ML_DIR, CORS_ORIGINS, APP_VERSION, ENVIRONMENT, IS_PRODUCTION,
     HOSTING_PLATFORM, PUBLIC_BASE_URL, DEMO_INLINE_CODES, SMTP_ENABLED, S3_ENABLED,
+    DEPLOYED_COMMIT_VARS,
 )
 from backend.app.database import engine, init_db
 from backend.app.services.telemetry_service import increment_request_count
@@ -172,9 +173,9 @@ def _health_payload():
         # HEALTHY = database + ML available. ClamAV is optional and reported separately.
         "health": "HEALTHY" if core_ok else "DEGRADED",
         "version": APP_VERSION,
-        # Deployed git commit (Render sets RENDER_GIT_COMMIT; GIT_COMMIT for other hosts).
+        # Deployed git commit (set by the host, or GIT_COMMIT).
         # CI waits for this to match the pushed SHA before running live smoke tests.
-        "commit": (os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_COMMIT") or "unknown")[:40],
+        "commit": next((v for v in map(os.getenv, DEPLOYED_COMMIT_VARS) if v), "unknown")[:40],
         "environment": ENVIRONMENT,
         "platform": HOSTING_PLATFORM,
         "uptime_seconds": int(time.time() - _STARTED_AT),

@@ -2,7 +2,7 @@
 SecureCloud - Configuration Settings
 
 Every runtime knob is read from the environment so the same image runs locally,
-in CI, and on any container host (Render, Fly.io, Koyeb, Railway, Docker).
+in CI, and on any container host (Vercel, Render, Fly.io, Koyeb, Railway, Docker).
 """
 
 import os
@@ -40,6 +40,7 @@ APP_VERSION = "3.2.0"
 # ---------------------------------------------------------------------------
 ENVIRONMENT = _env_str("ENVIRONMENT", "").strip().lower()
 HOSTING_PLATFORM = (
+    "vercel" if _env_str("VERCEL") else
     "render" if _env_str("RENDER") else
     "railway" if _env_str("RAILWAY_ENVIRONMENT") else
     "fly" if _env_str("FLY_APP_NAME") else
@@ -51,8 +52,16 @@ if not ENVIRONMENT:
 IS_PRODUCTION = ENVIRONMENT == "production"
 IS_TEST = ENVIRONMENT == "test"
 
-# Public URL of this deployment (Render injects RENDER_EXTERNAL_URL automatically)
-PUBLIC_BASE_URL = (_env_str("PUBLIC_BASE_URL") or _env_str("RENDER_EXTERNAL_URL") or "").rstrip("/")
+# Public URL of this deployment. Vercel gives a bare host name, Render a full address.
+_vercel_host = _env_str("VERCEL_PROJECT_PRODUCTION_URL")
+PUBLIC_BASE_URL = (
+    _env_str("PUBLIC_BASE_URL")
+    or (f"https://{_vercel_host}" if _vercel_host else "")
+    or _env_str("RENDER_EXTERNAL_URL")
+).rstrip("/")
+
+# Git commit this build came from. CI waits for /health to report it before testing the live site.
+DEPLOYED_COMMIT_VARS = ("VERCEL_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT", "GIT_COMMIT")
 
 # ---------------------------------------------------------------------------
 # Directories
@@ -144,6 +153,11 @@ DEMO_USER_PASSWORD = _env_str("DEMO_USER_PASSWORD", "UserPass123!")
 # Storage Quota (10 GB default)
 DEFAULT_USER_QUOTA_BYTES = 10 * 1024 * 1024 * 1024
 MAX_UPLOAD_SIZE_BYTES = _env_int("MAX_UPLOAD_SIZE_MB", 100) * 1024 * 1024
+# Vercel refuses any request body over 4.5 MB before it reaches the app. Staying at 4 MB
+# leaves room for the form around the file, so people get a clear message instead of an error.
+VERCEL_MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+if HOSTING_PLATFORM == "vercel":
+    MAX_UPLOAD_SIZE_BYTES = min(MAX_UPLOAD_SIZE_BYTES, VERCEL_MAX_UPLOAD_BYTES)
 
 # Telemetry
 PROMETHEUS_METRICS_PATH = "/metrics"

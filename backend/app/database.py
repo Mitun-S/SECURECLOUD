@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from backend.app.config import (
-    DATABASE_URL, SEED_DEMO_ACCOUNTS,
+    DATABASE_URL, HOSTING_PLATFORM, SEED_DEMO_ACCOUNTS,
     DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD, DEMO_USER_EMAIL, DEMO_USER_PASSWORD,
 )
 
@@ -19,12 +19,15 @@ if IS_SQLITE:
 else:
     # Managed Postgres (Supabase / Neon / Render) drops idle connections; pre-ping
     # and recycle keep the small free-tier pools healthy.
+    # Vercel may run several copies at once and Supabase's free pooler allows 15 connections
+    # in all, so each copy there keeps only a few.
+    _pool_default = "2" if HOSTING_PLATFORM == "vercel" else "5"
     engine = create_engine(
         DATABASE_URL,
         pool_pre_ping=True,
         pool_recycle=280,
-        pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
-        max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "5")),
+        pool_size=int(os.getenv("DB_POOL_SIZE", _pool_default)),
+        max_overflow=int(os.getenv("DB_MAX_OVERFLOW", _pool_default)),
         echo=False,
     )
 

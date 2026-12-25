@@ -26,6 +26,8 @@ def test_health_reports_deployed_commit(client, monkeypatch):
     assert client.get("/health").json()["commit"] == "unknown"
     monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef0123456789abcdef01234567")
     assert client.get("/health").json()["commit"] == "0123456789abcdef0123456789abcdef01234567"
+    monkeypatch.setenv("VERCEL_GIT_COMMIT_SHA", "89abcdef0123456789abcdef0123456789abcdef")
+    assert client.get("/health").json()["commit"] == "89abcdef0123456789abcdef0123456789abcdef"
 
 
 def test_health_aliases(client):
@@ -79,6 +81,7 @@ def test_auth_config_endpoint(client):
     body = client.get("/api/auth/config").json()
     assert body["admin_self_registration"] is True
     assert body["admin_registration_code_required"] is False
+    assert body["max_upload_bytes"] == config.MAX_UPLOAD_SIZE_BYTES
 
 
 def test_blank_env_values_fall_back_to_defaults(monkeypatch):
@@ -100,6 +103,27 @@ def test_platform_detection(monkeypatch):
         assert reloaded.PUBLIC_BASE_URL == "https://securecloud.onrender.com"
     finally:
         monkeypatch.delenv("RENDER")
+        monkeypatch.setenv("ENVIRONMENT", "test")
+        importlib.reload(config)
+
+
+def test_vercel_detection_and_upload_limit(monkeypatch):
+    """Vercel refuses bodies over 4.5 MB, so the app's own limit must stay below that there."""
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("ENVIRONMENT", "")
+    monkeypatch.setenv("MAX_UPLOAD_SIZE_MB", "50")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "securecloud.vercel.app")
+    reloaded = importlib.reload(config)
+    try:
+        assert reloaded.HOSTING_PLATFORM == "vercel"
+        assert reloaded.IS_PRODUCTION is True
+        assert reloaded.PUBLIC_BASE_URL == "https://securecloud.vercel.app"
+        assert reloaded.MAX_UPLOAD_SIZE_BYTES == 4 * 1024 * 1024
+        monkeypatch.setenv("MAX_UPLOAD_SIZE_MB", "2")  # a lower limit is kept
+        assert importlib.reload(config).MAX_UPLOAD_SIZE_BYTES == 2 * 1024 * 1024
+    finally:
+        for name in ("VERCEL", "VERCEL_PROJECT_PRODUCTION_URL", "MAX_UPLOAD_SIZE_MB"):
+            monkeypatch.delenv(name)
         monkeypatch.setenv("ENVIRONMENT", "test")
         importlib.reload(config)
 

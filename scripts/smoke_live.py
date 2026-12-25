@@ -2,11 +2,11 @@
 SecureCloud - Post-deploy smoke test for a live deployment.
 
 Usage:
-    python scripts/smoke_live.py https://securecloud-xur0.onrender.com [--expect-commit <sha>] [--wait 900]
+    python scripts/smoke_live.py https://<your-site> [--expect-commit <sha>] [--wait 900]
 
 Uses only unauthenticated requests, so it needs no credentials and never creates
 accounts or data on production. With --expect-commit it first waits (handling
-Render free-tier cold starts) until /health reports that exact commit, which
+cold starts on a free host) until /health reports that exact commit, which
 proves the build that CI tested is the one serving traffic.
 
 Exit code 0 = all checks passed, 1 = a check failed, 2 = deploy never became ready.

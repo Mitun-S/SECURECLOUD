@@ -17,5 +17,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      # --wait covers Render free-tier cold starts (the service sleeps when idle)
-      - run: python3 scripts/smoke_live.py https://securecloud-xur0.onrender.com --wait 300
+      # Also keeps the free Supabase database awake: it pauses after 7 days without use.
+      # --wait covers a cold start (the app stops when nobody uses it).
+      - run: python3 scripts/smoke_live.py "$LIVE_URL" --wait 300
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL || 'https://securecloud-xur0.onrender.com' }}

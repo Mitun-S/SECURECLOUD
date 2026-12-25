@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, checkUploadSize } from './apiClient';
 
 export const adminApi = {
   getDashboard: async () => {
@@ -252,6 +252,7 @@ export const adminApi = {
 
   // Admin File Ingestion for Users
   uploadFileForUser: async (formData) => {
+    await checkUploadSize(formData);
     return await apiClient('/api/soc/files/upload-for-user', {
       method: 'POST',
       body: formData
