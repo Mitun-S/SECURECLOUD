@@ -98,6 +98,8 @@ Running it on your own computer? It uses a small database file and a folder on y
 You need Python 3.11+ and Node.js 20+.
 
 ```bash
+git clone https://github.com/Mitun-S/SECURECLOUD.git
+cd SECURECLOUD
 pip install -r requirements-dev.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
