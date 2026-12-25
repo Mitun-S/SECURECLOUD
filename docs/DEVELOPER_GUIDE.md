@@ -163,7 +163,8 @@ python scripts/smoke_live.py https://<your-site>
 
 | Capability | Status | Notes |
 |---|---|---|
-| Multi-layer static scanning + LightGBM | Implemented | CPU-only model, loaded once at startup |
+| Static scanning rules | Implemented | The score comes from these rules |
+| Trained LightGBM model | Not in use yet | It is in the repository but not part of the score: it marked ordinary files as suspicious |
 | ClamAV signatures | Environment dependent | Used when a `clamd` daemon is reachable; otherwise reported as unavailable, never faked |
 | S3-compatible storage | Environment dependent | Local disk fallback is for development and demos |
 | Email delivery of codes | Environment dependent | SMTP; demo mode shows codes on screen and says so |
